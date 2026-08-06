@@ -1,0 +1,69 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null && request.auth.uid != null; }
+    function isAdmin() { 
+      return isSignedIn() && exists(/databases/$(database)/documents/skpdAccounts/$(request.auth.uid)) && 
+             get(/databases/$(database)/documents/skpdAccounts/$(request.auth.uid)).data.isSuperAdmin == true;
+    }
+
+    // SKPDAccount validation
+    function isValidSKPDAccount(data) {
+      return data.keys().hasAll(['username', 'name', 'code', 'processType']) &&
+             data.username is string && data.username.size() <= 100 &&
+             data.name is string && data.name.size() <= 200 &&
+             data.code is string && data.code.size() <= 50 &&
+             data.processType is string && data.processType.size() <= 50 &&
+             data.get('isSuperAdmin', false) is bool &&
+             data.get('contactPerson', '') is string && data.get('contactPerson', '').size() <= 100 &&
+             data.get('phone', '') is string && data.get('phone', '').size() <= 50;
+    }
+
+    match /skpdAccounts/{accountId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(accountId) && isValidSKPDAccount(incoming());
+      allow update: if isSignedIn() && isValidId(accountId) && isValidSKPDAccount(incoming()) && (
+        (incoming().diff(existing()).affectedKeys().hasOnly(['username', 'name', 'code', 'processType', 'isSuperAdmin', 'contactPerson', 'phone']) && isAdmin()) ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['name', 'contactPerson', 'phone']) && request.auth.uid == accountId)
+      );
+      allow delete: if isAdmin();
+    }
+
+    // QuestionAnswer validation
+    function isValidQuestionAnswer(data) {
+      return data.keys().hasAll(['questionId', 'skpdId', 'year', 'status', 'updatedAt', 'updatedBy']) &&
+             data.questionId is string && data.questionId.size() <= 128 &&
+             data.skpdId is string && data.skpdId.size() <= 128 &&
+             data.year is number &&
+             data.status is string && data.status in ['belum_diisi', 'draft', 'terkirim', 'perlu_revisi', 'disetujui'] &&
+             data.updatedAt is string && data.updatedAt.size() <= 50 &&
+             data.updatedBy is string && data.updatedBy.size() <= 100 &&
+             data.get('booleanAnswer', 'ya') in ['ya', 'tidak'] &&
+             data.get('numericAnswer', '') is string && data.get('numericAnswer', '').size() <= 100 &&
+             data.get('narrationAnswer', '') is string && data.get('narrationAnswer', '').size() <= 10000 &&
+             data.get('adminNote', '') is string && data.get('adminNote', '').size() <= 2000 &&
+             data.get('files', []) is list;
+    }
+
+    match /answers/{answerId} {
+      allow read: if isSignedIn() && (isAdmin() || existing().skpdId == request.auth.uid);
+      allow list: if isSignedIn() && (isAdmin() || resource.data.skpdId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(answerId) && isValidQuestionAnswer(incoming()) && incoming().skpdId == request.auth.uid;
+      allow update: if isSignedIn() && isValidId(answerId) && isValidQuestionAnswer(incoming()) && (
+        (incoming().diff(existing()).affectedKeys().hasOnly(['booleanAnswer', 'numericAnswer', 'narrationAnswer', 'files', 'status', 'updatedAt', 'updatedBy']) && existing().skpdId == request.auth.uid && existing().status in ['belum_diisi', 'draft', 'perlu_revisi']) ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt', 'updatedBy']) && isAdmin())
+      );
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "entities": {
+    "SKPDAccount": {
+      "title": "SKPDAccount",
+      "description": "User account for a SKPD",
+      "type": "object",
+      "properties": {
+        "username": { "type": "string", "maxLength": 100 },
+        "name": { "type": "string", "maxLength": 200 },
+        "code": { "type": "string", "maxLength": 50 },
+        "processType": { "type": "string", "maxLength": 50 },
+        "isSuperAdmin": { "type": "boolean" },
+        "contactPerson": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["username", "name", "code", "processType"]
+    },
+    "QuestionAnswer": {
+      "title": "QuestionAnswer",
+      "description": "Answer to a question submitted by a SKPD",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "maxLength": 128 },
+        "skpdId": { "type": "string", "maxLength": 128 },
+        "year": { "type": "number" },
+        "booleanAnswer": { "type": "string", "enum": ["ya", "tidak"] },
+        "numericAnswer": { "type": "string", "maxLength": 100 },
+        "narrationAnswer": { "type": "string", "maxLength": 10000 },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "maxLength": 128 },
+              "proofFieldId": { "type": "string", "maxLength": 128 },
+              "name": { "type": "string", "maxLength": 255 },
+              "size": { "type": "number" },
+              "type": { "type": "string", "maxLength": 100 },
+              "uploadedAt": { "type": "string", "maxLength": 50 },
+              "uploadedBy": { "type": "string", "maxLength": 100 }
+            }
+          }
+        },
+        "status": { "type": "string", "enum": ["belum_diisi", "draft", "terkirim", "perlu_revisi", "disetujui"] },
+        "adminNote": { "type": "string", "maxLength": 2000 },
+        "updatedAt": { "type": "string", "maxLength": 50 },
+        "updatedBy": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["questionId", "skpdId", "year", "status", "updatedAt", "updatedBy"]
+    }
+  },
+  "firestore": {
+    "skpdAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/SKPDAccount" },
+      "description": "SKPD account details"
+    },
+    "answers/{answerId}": {
+      "schema": { "$ref": "#/entities/QuestionAnswer" },
+      "description": "Answers submitted by SKPDs"
+    }
+  }
+}
