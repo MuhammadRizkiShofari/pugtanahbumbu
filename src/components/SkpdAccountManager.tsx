@@ -208,6 +208,17 @@ export const SkpdAccountManager: React.FC<SkpdAccountManagerProps> = ({
       </div>
 
       <div>
+        <label className="block text-slate-400 font-semibold mb-1">Kata Sandi (Password Login):</label>
+        <input
+          type="text"
+          value={formData.password || ''}
+          onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+          placeholder="misal: tanbu123 (Kosongkan = default username123)"
+          className="w-full bg-slate-800 border border-slate-700 rounded-lg p-2.5 text-amber-300 font-mono font-bold focus:border-amber-500 focus:outline-none"
+        />
+      </div>
+
+      <div>
         <label className="block text-slate-400 font-semibold mb-1">Kode Singkatan SKPD:</label>
         <input
           type="text"

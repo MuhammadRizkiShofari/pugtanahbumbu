@@ -13,6 +13,8 @@ import {
 import { 
   getStoredCurrentUser, 
   setStoredCurrentUser, 
+  getStoredIsAuthenticated,
+  setStoredIsAuthenticated,
   getStoredSelectedYear, 
   setStoredSelectedYear, 
   getStoredSkpdAccounts, 
@@ -33,8 +35,8 @@ import {
   saveStoredNews
 } from './utils/storage';
 
-
 import { Navbar } from './components/Navbar';
+import { LoginPage } from './components/LoginPage';
 import { DashboardOverview } from './components/DashboardOverview';
 import { QuestionnaireList } from './components/QuestionnaireList';
 import { AnalysisToolsCenter } from './components/AnalysisToolsCenter';
@@ -47,6 +49,7 @@ import { NewsCenter } from './components/NewsCenter';
 export default function App() {
   // Global State
   const [currentUser, setCurrentUser] = useState<SKPDAccount>(getStoredCurrentUser());
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(getStoredIsAuthenticated());
   const [selectedYear, setSelectedYear] = useState<number>(getStoredSelectedYear());
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [questionnaireComponentFilter, setQuestionnaireComponentFilter] = useState<string>('ALL');
@@ -65,6 +68,19 @@ export default function App() {
   const handleUserSwitch = (user: SKPDAccount) => {
     setCurrentUser(user);
     setStoredCurrentUser(user);
+  };
+
+  const handleLoginSuccess = (user: SKPDAccount) => {
+    setCurrentUser(user);
+    setStoredCurrentUser(user);
+    setIsAuthenticated(true);
+    setStoredIsAuthenticated(true);
+    setActiveTab('dashboard');
+  };
+
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    setStoredIsAuthenticated(false);
   };
 
   const handleYearChange = (year: number) => {
@@ -171,6 +187,15 @@ export default function App() {
     setActiveTab('questionnaire');
   };
 
+  if (!isAuthenticated) {
+    return (
+      <LoginPage 
+        accounts={skpdAccounts} 
+        onLoginSuccess={handleLoginSuccess} 
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-sky-50/30 font-sans text-slate-800 flex flex-col selection:bg-sky-500 selection:text-white">
       
@@ -183,6 +208,7 @@ export default function App() {
         onTabChange={handleTabChange}
         onYearChange={handleYearChange}
         onUserSwitch={handleUserSwitch}
+        onLogout={handleLogout}
       />
 
       {/* Main Content Area */}

@@ -4,6 +4,7 @@ import { INITIAL_NEWS } from '../data/initialNews';
 
 const KEYS = {
   CURRENT_USER: 'sipug_current_user',
+  IS_AUTHENTICATED: 'sipug_is_authenticated',
   SELECTED_YEAR: 'sipug_selected_year',
   SKPD_ACCOUNTS: 'sipug_skpd_accounts',
   QUESTIONS: 'sipug_questions',
@@ -45,6 +46,20 @@ export const DEFAULT_PERFORMANCE_INDICATORS: PerformanceIndicator[] = [
     ]
   }
 ];
+
+export const getStoredIsAuthenticated = (): boolean => {
+  try {
+    const raw = localStorage.getItem(KEYS.IS_AUTHENTICATED);
+    if (raw !== null) return JSON.parse(raw);
+  } catch (e) {
+    console.error('Error reading authentication state', e);
+  }
+  return false; // Default to unauthenticated so users must log in
+};
+
+export const setStoredIsAuthenticated = (isAuth: boolean) => {
+  localStorage.setItem(KEYS.IS_AUTHENTICATED, JSON.stringify(isAuth));
+};
 
 export const getStoredCurrentUser = (): SKPDAccount => {
 

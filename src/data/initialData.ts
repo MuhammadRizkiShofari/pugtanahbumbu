@@ -4,6 +4,7 @@ export const INITIAL_SKPD_ACCOUNTS: SKPDAccount[] = [
   {
     id: 'skpd-admin',
     username: 'admin',
+    password: 'admin123',
     name: 'Super Admin PUG (Bappeda & DP3AP2KB)',
     code: 'ADMIN',
     processType: 'semua',
@@ -14,6 +15,7 @@ export const INITIAL_SKPD_ACCOUNTS: SKPDAccount[] = [
   {
     id: 'skpd-bappeda',
     username: 'bappeda',
+    password: 'bappeda123',
     name: 'Bappedalitbang Kab. Tanah Bumbu',
     code: 'BAPPEDA',
     processType: 'perencanaan',
@@ -23,6 +25,7 @@ export const INITIAL_SKPD_ACCOUNTS: SKPDAccount[] = [
   {
     id: 'skpd-bpkad',
     username: 'bpkad',
+    password: 'bpkad123',
     name: 'BPKAD Kab. Tanah Bumbu',
     code: 'BPKAD',
     processType: 'penganggaran',
@@ -32,6 +35,7 @@ export const INITIAL_SKPD_ACCOUNTS: SKPDAccount[] = [
   {
     id: 'skpd-dp3ap2kb',
     username: 'dp3ap2kb',
+    password: 'dp3ap2kb123',
     name: 'DP3AP2KB Kab. Tanah Bumbu',
     code: 'DP3AP2KB',
     processType: 'evaluasi',
@@ -41,6 +45,7 @@ export const INITIAL_SKPD_ACCOUNTS: SKPDAccount[] = [
   {
     id: 'skpd-inspektorat',
     username: 'inspektorat',
+    password: 'inspektorat123',
     name: 'Inspektorat Daerah Kab. Tanah Bumbu',
     code: 'INSPEKTORAT',
     processType: 'pengawasan',
@@ -50,6 +55,7 @@ export const INITIAL_SKPD_ACCOUNTS: SKPDAccount[] = [
   {
     id: 'skpd-setda-org',
     username: 'setda_org',
+    password: 'setda123',
     name: 'Bagian Organisasi Setda (Pj Lakip)',
     code: 'SETDA_ORG',
     processType: 'pelaporan',
@@ -59,6 +65,7 @@ export const INITIAL_SKPD_ACCOUNTS: SKPDAccount[] = [
   {
     id: 'skpd-dinsos',
     username: 'dinsos',
+    password: 'dinsos123',
     name: 'Dinas Sosial Kab. Tanah Bumbu',
     code: 'DINSOS',
     processType: 'pelaksanaan',
@@ -68,6 +75,7 @@ export const INITIAL_SKPD_ACCOUNTS: SKPDAccount[] = [
   {
     id: 'skpd-dinkes',
     username: 'dinkes',
+    password: 'dinkes123',
     name: 'Dinas Kesehatan Kab. Tanah Bumbu',
     code: 'DINKES',
     processType: 'pelaksanaan',
@@ -77,6 +85,7 @@ export const INITIAL_SKPD_ACCOUNTS: SKPDAccount[] = [
   {
     id: 'skpd-disdik',
     username: 'disdik',
+    password: 'disdik123',
     name: 'Dinas Pendidikan Kab. Tanah Bumbu',
     code: 'DISDIK',
     processType: 'pelaksanaan',
@@ -86,6 +95,7 @@ export const INITIAL_SKPD_ACCOUNTS: SKPDAccount[] = [
   {
     id: 'skpd-diskominfo',
     username: 'diskominfo',
+    password: 'diskominfo123',
     name: 'Dinas Komunikasi, Informatika, Statistik & Persandian',
     code: 'DISKOMINFO',
     processType: 'pelaksanaan',
@@ -95,6 +105,7 @@ export const INITIAL_SKPD_ACCOUNTS: SKPDAccount[] = [
   {
     id: 'skpd-disperindag',
     username: 'disperindag',
+    password: 'disperindag123',
     name: 'Dinas Perdagangan & Perindustrian',
     code: 'DISPERINDAG',
     processType: 'pelaksanaan',

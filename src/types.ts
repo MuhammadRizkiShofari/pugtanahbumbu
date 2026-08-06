@@ -13,6 +13,7 @@ export type ProcessType =
 export interface SKPDAccount {
   id: string;
   username: string;
+  password?: string;
   name: string;
   code: string;
   processType: ProcessType;

@@ -27,6 +27,7 @@ interface NavbarProps {
   onTabChange: (tab: string) => void;
   onYearChange: (year: number) => void;
   onUserSwitch: (user: SKPDAccount) => void;
+  onLogout: () => void;
   onOpenPublishGuide?: () => void;
 }
 
@@ -37,7 +38,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   onTabChange,
   onYearChange,
-  onUserSwitch
+  onUserSwitch,
+  onLogout
 }) => {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
 
@@ -95,8 +97,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               </select>
             </div>
 
-            {/* Current User & Role Switcher */}
-            <div className="relative shrink-0">
+            {/* Current User & Role Menu */}
+            <div className="relative shrink-0 flex items-center space-x-2">
               <button
                 onClick={() => setShowUserDropdown(!showUserDropdown)}
                 className="flex items-center space-x-2 bg-sky-50/80 hover:bg-sky-100/80 border border-sky-200 rounded-xl px-2.5 sm:px-3 py-1.5 transition-all text-left shadow-sm"
@@ -117,39 +119,76 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <ChevronDown className="w-3.5 h-3.5 text-slate-500 ml-0.5 shrink-0" />
               </button>
 
-              {/* User Switcher Dropdown */}
+              {/* Direct Quick Logout Button */}
+              <button
+                onClick={onLogout}
+                className="hidden sm:flex items-center space-x-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition-all shadow-sm"
+                title="Keluar dari akun SKPD"
+              >
+                <LogOut className="w-3.5 h-3.5 text-rose-600" />
+                <span className="hidden md:inline">Keluar</span>
+              </button>
+
+              {/* User Profile & Action Dropdown */}
               {showUserDropdown && (
-                <div className="absolute right-0 mt-2 w-72 bg-white border border-sky-200 rounded-2xl shadow-xl py-2 z-50">
-                  <div className="px-3.5 py-2.5 border-b border-sky-100 bg-sky-50/60 rounded-t-2xl">
-                    <p className="text-xs font-bold text-slate-900">Ganti Akun SKPD (Simulasi):</p>
-                    <p className="text-[10px] text-slate-500">Pilih role untuk menguji hak akses & isian per SKPD</p>
+                <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-sky-200 rounded-2xl shadow-xl py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="px-3.5 py-2.5 border-b border-sky-100 bg-sky-50/60 rounded-t-2xl space-y-1">
+                    <p className="text-xs font-extrabold text-slate-900 line-clamp-1">{currentUser.name}</p>
+                    <p className="text-[10px] text-slate-500">Username: <code className="bg-sky-100/80 px-1 py-0.5 rounded text-sky-800 font-mono font-bold">{currentUser.username}</code></p>
+                    <div className="pt-1 flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-sky-700 bg-sky-100 px-2 py-0.5 rounded-full capitalize">
+                        {currentUser.isSuperAdmin ? 'Super Admin' : `Fokus: ${currentUser.processType}`}
+                      </span>
+                    </div>
                   </div>
-                  <div className="max-h-64 overflow-y-auto py-1">
-                    {allSkpds.map((skpd) => (
-                      <button
-                        key={skpd.id}
-                        onClick={() => {
-                          onUserSwitch(skpd);
-                          setShowUserDropdown(false);
-                        }}
-                        className={`w-full text-left px-3.5 py-2 text-xs flex items-center justify-between hover:bg-sky-50 transition-colors ${
-                          skpd.id === currentUser.id ? 'bg-sky-100/70 text-sky-900 font-bold' : 'text-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-center space-x-2 min-w-0">
-                          <Building2 className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                          <div className="min-w-0">
-                            <p className="line-clamp-1 font-medium">{skpd.name}</p>
-                            <span className="text-[10px] text-slate-500 capitalize">Proses: {skpd.processType}</span>
-                          </div>
-                        </div>
-                        {skpd.isSuperAdmin && (
-                          <span className="text-[9px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded border border-amber-200 shrink-0 ml-2">
-                            ADMIN
-                          </span>
-                        )}
-                      </button>
-                    ))}
+
+                  {/* Super Admin Simulation Account Switcher inside dropdown */}
+                  {currentUser.isSuperAdmin && (
+                    <div className="py-1 border-b border-sky-100">
+                      <div className="px-3.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        Simulasi Ganti Akun SKPD:
+                      </div>
+                      <div className="max-h-48 overflow-y-auto py-1">
+                        {allSkpds.map((skpd) => (
+                          <button
+                            key={skpd.id}
+                            onClick={() => {
+                              onUserSwitch(skpd);
+                              setShowUserDropdown(false);
+                            }}
+                            className={`w-full text-left px-3.5 py-1.5 text-xs flex items-center justify-between hover:bg-sky-50 transition-colors ${
+                              skpd.id === currentUser.id ? 'bg-sky-100/70 text-sky-900 font-bold' : 'text-slate-700'
+                            }`}
+                          >
+                            <div className="flex items-center space-x-2 min-w-0">
+                              <Building2 className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                              <span className="line-clamp-1 font-medium">{skpd.name}</span>
+                            </div>
+                            {skpd.isSuperAdmin && (
+                              <span className="text-[9px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded border border-amber-200 shrink-0 ml-1">
+                                ADMIN
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Logout Button */}
+                  <div className="p-1.5">
+                    <button
+                      onClick={() => {
+                        setShowUserDropdown(false);
+                        onLogout();
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 rounded-xl transition-colors flex items-center justify-between"
+                    >
+                      <div className="flex items-center space-x-2">
+                        <LogOut className="w-4 h-4 text-rose-600" />
+                        <span>Keluar (Logout)</span>
+                      </div>
+                    </button>
                   </div>
                 </div>
               )}
