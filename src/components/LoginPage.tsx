@@ -9,12 +9,7 @@ import {
   LogIn, 
   ShieldCheck, 
   Building2, 
-  AlertCircle, 
-  HelpCircle,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Key
+  AlertCircle
 } from 'lucide-react';
 
 interface LoginPageProps {
@@ -31,7 +26,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [showAccountList, setShowAccountList] = useState(false);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,12 +70,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         setIsLoading(false);
       }
     }, 400);
-  };
-
-  const handleQuickFill = (acc: SKPDAccount) => {
-    setUsername(acc.username);
-    setPassword(acc.password || `${acc.username}123`);
-    setErrorMsg('');
   };
 
   return (
@@ -214,46 +202,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 </>
               )}
             </button>
-
-            {/* Default Account Guide Helper Toggle */}
-            <div className="pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setShowAccountList(!showAccountList)}
-                className="w-full py-2 px-3 bg-sky-50/70 hover:bg-sky-100/70 text-sky-900 rounded-xl text-xs font-bold transition-colors flex items-center justify-between"
-              >
-                <div className="flex items-center space-x-2">
-                  <Key className="w-3.5 h-3.5 text-sky-600" />
-                  <span>Petunjuk Login Default (Sosialisasi & Pengujian)</span>
-                </div>
-                {showAccountList ? <ChevronUp className="w-4 h-4 text-sky-600" /> : <ChevronDown className="w-4 h-4 text-sky-600" />}
-              </button>
-
-              {showAccountList && (
-                <div className="mt-3 p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2 text-xs animate-in fade-in duration-200">
-                  <p className="text-[11px] text-slate-600 font-medium leading-relaxed">
-                    Klik nama SKPD di bawah untuk otomatis mengisi username & password default:
-                  </p>
-                  <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1 scrollbar-thin">
-                    {accounts.map(acc => (
-                      <div
-                        key={acc.id}
-                        onClick={() => handleQuickFill(acc)}
-                        className="p-2 bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 rounded-xl cursor-pointer transition-all flex items-center justify-between group"
-                      >
-                        <div>
-                          <p className="font-bold text-slate-800 text-xs group-hover:text-sky-700">{acc.name}</p>
-                          <p className="text-[10px] text-slate-500">Username: <code className="bg-slate-100 px-1 py-0.5 rounded text-sky-800 font-mono font-bold">{acc.username}</code> | Password: <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">{acc.password || `${acc.username}123`}</code></p>
-                        </div>
-                        <span className="text-[10px] font-bold text-sky-600 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                          Pilih
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
 
           </form>
 

@@ -119,16 +119,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <ChevronDown className="w-3.5 h-3.5 text-slate-500 ml-0.5 shrink-0" />
               </button>
 
-              {/* Direct Quick Logout Button */}
-              <button
-                onClick={onLogout}
-                className="hidden sm:flex items-center space-x-1 px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition-all shadow-sm"
-                title="Keluar dari akun SKPD"
-              >
-                <LogOut className="w-3.5 h-3.5 text-rose-600" />
-                <span className="hidden md:inline">Keluar</span>
-              </button>
-
               {/* User Profile & Action Dropdown */}
               {showUserDropdown && (
                 <div className="absolute right-0 top-full mt-2 w-72 bg-white border border-sky-200 rounded-2xl shadow-xl py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
@@ -141,39 +131,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </span>
                     </div>
                   </div>
-
-                  {/* Super Admin Simulation Account Switcher inside dropdown */}
-                  {currentUser.isSuperAdmin && (
-                    <div className="py-1 border-b border-sky-100">
-                      <div className="px-3.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                        Simulasi Ganti Akun SKPD:
-                      </div>
-                      <div className="max-h-48 overflow-y-auto py-1">
-                        {allSkpds.map((skpd) => (
-                          <button
-                            key={skpd.id}
-                            onClick={() => {
-                              onUserSwitch(skpd);
-                              setShowUserDropdown(false);
-                            }}
-                            className={`w-full text-left px-3.5 py-1.5 text-xs flex items-center justify-between hover:bg-sky-50 transition-colors ${
-                              skpd.id === currentUser.id ? 'bg-sky-100/70 text-sky-900 font-bold' : 'text-slate-700'
-                            }`}
-                          >
-                            <div className="flex items-center space-x-2 min-w-0">
-                              <Building2 className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                              <span className="line-clamp-1 font-medium">{skpd.name}</span>
-                            </div>
-                            {skpd.isSuperAdmin && (
-                              <span className="text-[9px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded border border-amber-200 shrink-0 ml-1">
-                                ADMIN
-                              </span>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
 
                   {/* Logout Button */}
                   <div className="p-1.5">
@@ -261,17 +218,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             {currentUser.isSuperAdmin && (
               <>
                 <button
-                  onClick={() => onTabChange('master-tools')}
-                  className={`px-3.5 py-1.5 rounded-lg whitespace-nowrap transition-all ${
-                    activeTab === 'master-tools'
-                      ? 'bg-amber-600 text-white font-bold shadow-sm'
-                      : 'text-amber-800 hover:text-amber-900 hover:bg-amber-50'
-                  }`}
-                >
-                  Master Alat PUG
-                </button>
-
-                <button
                   onClick={() => onTabChange('master')}
                   className={`px-3.5 py-1.5 rounded-lg whitespace-nowrap transition-all ${
                     activeTab === 'master'
@@ -280,6 +226,17 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }`}
                 >
                   Master Pertanyaan
+                </button>
+
+                <button
+                  onClick={() => onTabChange('master-tools')}
+                  className={`px-3.5 py-1.5 rounded-lg whitespace-nowrap transition-all ${
+                    activeTab === 'master-tools'
+                      ? 'bg-amber-600 text-white font-bold shadow-sm'
+                      : 'text-amber-800 hover:text-amber-900 hover:bg-amber-50'
+                  }`}
+                >
+                  Master Alat PUG
                 </button>
 
                 <button

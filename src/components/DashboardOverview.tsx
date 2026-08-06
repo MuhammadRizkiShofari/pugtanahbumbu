@@ -69,7 +69,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   const currentAnswers = answers.filter(a => a.year === selectedYear);
 
   // SKPD Contact Person State
-  const [showContactPerson, setShowContactPerson] = useState(true);
+  const [showContactPerson, setShowContactPerson] = useState(false);
   const [editingContactSkpdId, setEditingContactSkpdId] = useState<string | null>(null);
   const [contactPersonInput, setContactPersonInput] = useState('');
   const [contactPhoneInput, setContactPhoneInput] = useState('');

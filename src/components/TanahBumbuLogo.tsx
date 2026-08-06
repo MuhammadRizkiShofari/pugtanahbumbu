@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 interface TanahBumbuLogoProps {
   className?: string;
@@ -6,19 +6,23 @@ interface TanahBumbuLogoProps {
   src?: string;
 }
 
+const DEFAULT_LOGO_URL = "https://res.cloudinary.com/nwddydv8/image/upload/v1785987287/copy_of_gkl23_tanah_bumbu_-_koleksilogocom_ennszk.png";
+
 export const TanahBumbuLogo: React.FC<TanahBumbuLogoProps> = ({ 
   className = "w-10 h-10", 
   size,
-  src
+  src = DEFAULT_LOGO_URL
 }) => {
+  const [imgError, setImgError] = useState(false);
   const style = size ? { width: `${size}px`, height: `${size}px` } : undefined;
 
-  if (src) {
+  if (src && !imgError) {
     return (
       <img 
         src={src} 
         alt="Logo Resmi Kabupaten Tanah Bumbu" 
-        className={`object-contain ${className}`}
+        onError={() => setImgError(true)}
+        className={`object-contain shrink-0 ${className}`}
         style={style}
         referrerPolicy="no-referrer"
       />
