@@ -113,9 +113,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
                 Masuk ke SI-PUG
               </h2>
-              <p className="text-xs sm:text-sm text-sky-100 font-medium leading-relaxed">
-                Silakan masukkan Username dan Kata Sandi resmi SKPD Anda untuk mengakses borang & laporan PUG.
-              </p>
             </div>
           </div>
 
@@ -133,7 +130,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             {/* Username Input */}
             <div className="space-y-1.5">
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                Nama Pengguna (Username SKPD)
+                USERNAME SKPD
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -155,7 +152,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Kata Sandi (Password)
+                  PASSWORD
                 </label>
                 <span className="text-[11px] text-slate-400 hover:text-sky-600 cursor-pointer" title="Hubungi Admin DP3AP2KB/Bappeda untuk reset password">
                   Lupa kata sandi?

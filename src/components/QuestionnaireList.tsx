@@ -1,7 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { SKPDAccount, Question, QuestionAnswer, ProofFile, SubmissionStatus } from '../types';
-import { initAuth, googleSignIn, getAccessToken } from '../utils/firebase';
-import { uploadFileToDrive, deleteFileFromDrive } from '../utils/drive';
+import { uploadProofFile, deleteFileFromDrive, downloadProofFile } from '../utils/drive';
 import { 
   FileText, 
   Upload, 
@@ -27,7 +26,8 @@ import {
   Building2,
   Clock,
   Sparkles,
-  FileEdit
+  FileEdit,
+  Download
 } from 'lucide-react';
 
 interface QuestionnaireListProps {
@@ -66,35 +66,11 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  const [needsAuth, setNeedsAuth] = useState<boolean>(true);
-  const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [isSavingDraft, setIsSavingDraft] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState<Record<string, boolean>>({});
   const [isVerifying, setIsVerifying] = useState<Record<string, string>>({});
   const [toastMessage, setToastMessage] = useState<{show: boolean; type: 'success' | 'error'; message: string}>({show: false, type: 'success', message: ''});
-
-  useEffect(() => {
-    const unsubscribe = initAuth(
-      () => setNeedsAuth(false),
-      () => setNeedsAuth(true)
-    );
-    return () => unsubscribe();
-  }, []);
-
-  const handleGoogleLogin = async () => {
-    setIsLoggingIn(true);
-    try {
-      const result = await googleSignIn();
-      if (result) {
-        setNeedsAuth(false);
-      }
-    } catch (err) {
-      console.error('Google Sign In failed:', err);
-    } finally {
-      setIsLoggingIn(false);
-    }
-  };
 
   // Ref and handler for horizontal scrolling of component tabs
   const compTabsRef = useRef<HTMLDivElement>(null);
@@ -195,24 +171,14 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
     }));
   };
 
-  // Mock File Upload Handler for proof fields
+  // File Upload Handler for proof fields
   const handleFileUpload = async (qId: string, proofFieldId: string, fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
     const file = fileList[0];
 
     try {
       setIsUploading(true);
-      const driveFileId = await uploadFileToDrive(file);
-
-      const newProofFile: ProofFile = {
-        id: driveFileId,
-        proofFieldId: proofFieldId,
-        name: file.name,
-        size: file.size,
-        type: file.type || 'application/octet-stream',
-        uploadedAt: new Date().toLocaleString('id-ID'),
-        uploadedBy: currentUser.name
-      };
+      const newProofFile = await uploadProofFile(file, proofFieldId, currentUser.name);
 
       const currentAns = editingAnswers[qId] || getAnswerForQuestion(qId);
       const existingFiles = currentAns.files || [];
@@ -232,7 +198,7 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
         }
       }));
 
-      setToastMessage({ show: true, type: 'success', message: 'File bukti dukung berhasil diunggah!' });
+      setToastMessage({ show: true, type: 'success', message: `Berkas "${file.name}" berhasil diunggah!` });
       setTimeout(() => setToastMessage({ show: false, type: 'success', message: '' }), 3000);
     } catch (err) {
       console.error('File upload failed:', err);
@@ -281,9 +247,12 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
         }
       }));
       setConfirmDeleteModal({ isOpen: false, fileToRemove: null, qId: '', proofFieldId: '' });
+      setToastMessage({ show: true, type: 'success', message: 'Berkas bukti dukung berhasil dihapus.' });
+      setTimeout(() => setToastMessage({ show: false, type: 'success', message: '' }), 3000);
     } catch (err) {
-      console.error('Failed to delete file from Drive:', err);
-      alert('Gagal menghapus file dari Google Drive. Pastikan Anda sudah login.');
+      console.error('Failed to delete file:', err);
+      setToastMessage({ show: true, type: 'error', message: 'Gagal menghapus berkas.' });
+      setTimeout(() => setToastMessage({ show: false, type: 'error', message: '' }), 3000);
     } finally {
       setIsUploading(false);
     }
@@ -429,34 +398,6 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
             <span className="text-sm font-semibold">{toastMessage.message}</span>
           </div>
         </div>
-      )}
-      {needsAuth && (
-        <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center space-x-3">
-            <Upload className="w-8 h-8 text-sky-600 p-1.5 bg-sky-100 rounded-lg" />
-            <div>
-              <h3 className="text-sm font-bold text-slate-800">Hubungkan Google Drive</h3>
-              <p className="text-xs text-slate-600">Anda perlu login ke Google untuk dapat mengunggah file bukti dukung ke folder SI-PUG secara otomatis.</p>
-            </div>
-
-          </div>
-
-          <button
-            onClick={handleGoogleLogin}
-            disabled={isLoggingIn}
-            className="shrink-0 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold py-2 px-4 rounded-xl text-xs flex items-center space-x-2 transition-all shadow-sm disabled:opacity-50"
-          >
-            <svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" className="w-4 h-4">
-              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
-              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
-              <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
-              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
-              <path fill="none" d="M0 0h48v48H0z"></path>
-            </svg>
-            <span>{isLoggingIn ? 'Memproses...' : 'Sign in with Google'}</span>
-          </button>
-        </div>
-
       )}
 
       {/* Header Title Banner with SKPD Process Access Toggle */}
@@ -895,33 +836,19 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
                                 </div>
 
                                 <div className="flex items-center space-x-1 shrink-0">
-                                  {existingFile.id.startsWith('drive_sim_') || existingFile.id.startsWith('local_') ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setToastMessage({ show: true, type: 'success', message: `File "${existingFile.name}" tersimpan secara aman di SI-PUG.` });
-                                        setTimeout(() => setToastMessage({ show: false, type: 'success', message: '' }), 3000);
-                                      }}
-                                      className="p-1 text-slate-500 hover:text-emerald-600 transition-colors"
-                                      title="Preview File (Tersimpan)"
-                                    >
-                                      <Eye className="w-3.5 h-3.5" />
-                                    </button>
-                                  ) : (
-                                    <a
-                                      href={`https://drive.google.com/file/d/${existingFile.id}/view`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="p-1 text-slate-500 hover:text-emerald-600 transition-colors"
-                                      title="Preview / Unduh di Google Drive"
-                                    >
-                                      <Eye className="w-3.5 h-3.5" />
-                                    </a>
-                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => downloadProofFile(existingFile)}
+                                    className="p-1.5 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-md transition-colors flex items-center space-x-1"
+                                    title="Lihat / Unduh Berkas"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                    <span className="text-[10px] font-medium hidden sm:inline">Unduh</span>
+                                  </button>
                                   {!isLocked && (
                                     <button
                                       onClick={() => handleRemoveFileClick(q.id, field.id)}
-                                      className="p-1 text-slate-400 hover:text-rose-600 transition-colors"
+                                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors"
                                       title="Hapus File"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -933,14 +860,14 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
 
                             ) : (
                               <label className={`flex items-center justify-center space-x-2 p-3 bg-white border border-dashed border-slate-300 rounded-lg text-xs transition-all ${
-                                needsAuth || isUploading || isLocked ? 'opacity-50 cursor-not-allowed text-slate-400' : 'cursor-pointer hover:border-emerald-500 text-slate-600 hover:text-emerald-700 group'
+                                isUploading || isLocked ? 'opacity-50 cursor-not-allowed text-slate-400' : 'cursor-pointer hover:border-emerald-500 text-slate-600 hover:text-emerald-700 group'
                               }`}>
-                                <Upload className={`w-4 h-4 ${needsAuth || isUploading || isLocked ? 'text-slate-400' : 'text-slate-400 group-hover:text-emerald-600'}`} />
-                                <span>{isLocked ? 'Terkunci' : isUploading ? 'Mengunggah...' : (needsAuth ? 'Login untuk Unggah' : 'Pilih / Unggah File')}</span>
+                                <Upload className={`w-4 h-4 ${isUploading || isLocked ? 'text-slate-400' : 'text-slate-400 group-hover:text-emerald-600'}`} />
+                                <span>{isLocked ? 'Terkunci' : isUploading ? 'Mengunggah...' : 'Pilih / Unggah Berkas'}</span>
                                 <input
                                   type="file"
                                   className="hidden"
-                                  disabled={needsAuth || isUploading || isLocked}
+                                  disabled={isUploading || isLocked}
                                   onChange={(e) => handleFileUpload(q.id, field.id, e.target.files)}
                                 />
                               </label>
