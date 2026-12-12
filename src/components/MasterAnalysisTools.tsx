@@ -5,6 +5,7 @@ import {
   ToolFile, 
   ToolFileCategory 
 } from '../types';
+import { apiUploadToolFile } from '../utils/api';
 import { 
   FolderDown, 
   Plus, 
@@ -127,29 +128,21 @@ export const MasterAnalysisTools: React.FC<MasterAnalysisToolsProps> = ({
     setIsModalOpen(true);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
     if (!fileList || fileList.length === 0) return;
 
     const file = fileList[0];
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      const newFile: ToolFile = {
-        id: 'file-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
-        name: file.name,
-        category: selectedCategory,
-        dataUrl: reader.result as string,
-        fileType: file.type || file.name.split('.').pop()?.toUpperCase() || 'FILE',
-        size: file.size,
-        uploadedAt: new Date().toISOString()
-      };
-      setAttachedFiles(prev => [...prev, newFile]);
-      e.target.value = ''; // Reset input
-      showToast(`Berkas "${file.name}" berhasil diunggah.`);
-    };
-
-    reader.readAsDataURL(file);
+    try {
+      const uploaded = await apiUploadToolFile(file, selectedCategory);
+      setAttachedFiles(prev => [...prev, uploaded]);
+      e.target.value = '';
+      showToast(`Berkas "${uploaded.name}" berhasil diunggah ke server.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah berkas ke server.';
+      alert(msg);
+      e.target.value = '';
+    }
   };
 
   const handleAddManualFileName = () => {
@@ -622,8 +615,8 @@ export const MasterAnalysisTools: React.FC<MasterAnalysisToolsProps> = ({
                             <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
                             <div className="truncate">
                               <p className="font-semibold text-slate-800 truncate">{f.name}</p>
-                              {f.dataUrl && (
-                                <p className="text-[10px] text-emerald-600 font-bold">✓ Terunggah sebagai Data Binary</p>
+                              {(f.fileUrl || f.dataUrl) && (
+                                <p className="text-[10px] text-emerald-600 font-bold">✓ Tersimpan di server</p>
                               )}
                             </div>
                           </div>

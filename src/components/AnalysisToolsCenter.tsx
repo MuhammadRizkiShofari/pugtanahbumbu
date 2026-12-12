@@ -70,18 +70,19 @@ export const AnalysisToolsCenter: React.FC<AnalysisToolsCenterProps> = ({
     return true;
   });
 
-  const handleDownloadFile = (fileName: string, dataUrl?: string) => {
-    if (dataUrl) {
-      // Direct DataURL Download
+  const handleDownloadFile = (fileName: string, fileUrl?: string, dataUrl?: string) => {
+    const url = fileUrl || dataUrl;
+    if (url) {
       const link = document.createElement('a');
-      link.href = dataUrl;
+      link.href = url;
       link.download = fileName;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
     } else {
-      // Demo template download fallback
-      alert(`[SIMULASI UNDUH] Berkas "${fileName}" berhasil diunduh ke perangkat Anda.`);
+      alert(`Berkas "${fileName}" belum diunggah ke server oleh Admin PUG.`);
     }
   };
 
@@ -210,7 +211,7 @@ export const AnalysisToolsCenter: React.FC<AnalysisToolsCenterProps> = ({
                           <span className="font-medium text-slate-800 truncate" title={file.name}>{file.name}</span>
                         </div>
                         <button
-                          onClick={() => handleDownloadFile(file.name, file.dataUrl)}
+                          onClick={() => handleDownloadFile(file.name, file.fileUrl, file.dataUrl)}
                           className={`px-3 py-1.5 font-bold rounded-lg text-[11px] flex items-center space-x-1 shrink-0 transition-colors shadow-sm ${
                             file.category === 'template' 
                               ? 'bg-emerald-600 hover:bg-emerald-500 text-white' 

@@ -1,8 +1,16 @@
 node_modules/
 build/
 dist/
+deploy/
 coverage/
 .DS_Store
 *.log
 .env*
 !.env.example
+api/config.php
+uploads/proofs/*
+!uploads/proofs/.gitkeep
+uploads/tools/*
+!uploads/tools/.gitkeep
+uploads/news/*
+!uploads/news/.gitkeep

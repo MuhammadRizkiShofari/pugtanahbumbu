@@ -48,6 +48,7 @@ interface DashboardOverviewProps {
   onSaveMacroIndicators?: (indicators: MacroIndicator[]) => void;
   onSavePerformanceIndicators?: (indicators: PerformanceIndicator[]) => void;
   onSaveAccounts?: (accounts: SKPDAccount[]) => void;
+  onUpdateAccountContact?: (skpdId: string, contactPerson: string, phone: string) => void;
 }
 
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
@@ -64,9 +65,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   onSaveTimelineEvents,
   onSaveMacroIndicators,
   onSavePerformanceIndicators,
-  onSaveAccounts
+  onSaveAccounts,
+  onUpdateAccountContact
 }) => {
-  const currentAnswers = answers.filter(a => a.year === selectedYear);
+  const currentAnswers = answers.filter(
+    a => a.year === selectedYear && (currentUser.isSuperAdmin || a.skpdId === currentUser.id)
+  );
 
   // SKPD Contact Person State
   const [showContactPerson, setShowContactPerson] = useState(false);
@@ -81,17 +85,19 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   };
 
   const handleSaveContact = (skpdId: string) => {
-    const updated = skpds.map(s => {
-      if (s.id === skpdId) {
-        return {
-          ...s,
-          contactPerson: contactPersonInput.trim(),
-          phone: contactPhoneInput.trim()
-        };
-      }
-      return s;
-    });
-    if (onSaveAccounts) {
+    if (onUpdateAccountContact) {
+      onUpdateAccountContact(skpdId, contactPersonInput.trim(), contactPhoneInput.trim());
+    } else if (onSaveAccounts) {
+      const updated = skpds.map(s => {
+        if (s.id === skpdId) {
+          return {
+            ...s,
+            contactPerson: contactPersonInput.trim(),
+            phone: contactPhoneInput.trim()
+          };
+        }
+        return s;
+      });
       onSaveAccounts(updated);
     }
     setEditingContactSkpdId(null);

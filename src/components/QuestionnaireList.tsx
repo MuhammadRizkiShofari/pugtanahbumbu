@@ -35,9 +35,10 @@ interface QuestionnaireListProps {
   selectedYear: number;
   questions: Question[];
   answers: QuestionAnswer[];
+  skpds: SKPDAccount[];
   initialComponentFilter?: string;
-  onSaveAnswer: (answer: QuestionAnswer) => void;
-  onVerifyAnswer: (questionId: string, status: SubmissionStatus, adminNote?: string) => void;
+  onSaveAnswer: (answer: QuestionAnswer) => Promise<boolean> | void;
+  onVerifyAnswer: (questionId: string, skpdId: string, status: SubmissionStatus, adminNote?: string) => Promise<boolean> | void;
 }
 
 export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
@@ -45,6 +46,7 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
   selectedYear,
   questions,
   answers,
+  skpds,
   initialComponentFilter = 'ALL',
   onSaveAnswer,
   onVerifyAnswer
@@ -61,6 +63,12 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
       default: return 'ALL';
     }
   })() : initialComponentFilter;
+
+  const nonAdminSkpds = skpds.filter(s => !s.isSuperAdmin);
+  const [selectedSkpdId, setSelectedSkpdId] = useState<string>(
+    currentUser.isSuperAdmin ? (nonAdminSkpds[0]?.id || currentUser.id) : currentUser.id
+  );
+  const activeSkpdId = currentUser.isSuperAdmin ? selectedSkpdId : currentUser.id;
 
   const [selectedComponent, setSelectedComponent] = useState<string>(defaultComp);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -138,14 +146,16 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
     { code: 'KOMPONEN_INOVASI', name: 'Komponen 8: Inovasi PUG' }
   ];
 
-  // Helper to get answer for a question
+  // Helper to get answer for a question scoped to activeSkpdId & selectedYear
   const getAnswerForQuestion = (qId: string): QuestionAnswer => {
-    const existing = answers.find(a => a.questionId === qId && a.year === selectedYear);
+    const existing = answers.find(
+      a => a.questionId === qId && a.skpdId === activeSkpdId && a.year === selectedYear
+    );
     if (existing) return existing;
 
     return {
       questionId: qId,
-      skpdId: currentUser.id,
+      skpdId: activeSkpdId,
       year: selectedYear,
       booleanAnswer: undefined,
       numericAnswer: '',
@@ -231,7 +241,7 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
 
     try {
       setIsUploading(true);
-      await deleteFileFromDrive(fileToRemove.id);
+      await deleteFileFromDrive(fileToRemove.id, fileToRemove.fileUrl);
       
       const currentAns = editingAnswers[qId] || getAnswerForQuestion(qId);
       const existingFiles = currentAns.files || [];
@@ -271,13 +281,15 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
     setIsVerifying(prev => ({ ...prev, [qId]: status }));
     const note = adminNotes[qId] ?? storedAnsNote;
     
-    // Simulate short network delay for better UX
-    await new Promise(resolve => setTimeout(resolve, 800));
-    
-    onVerifyAnswer(qId, status, note);
-    clearEditingState(qId);
+    const ok = await onVerifyAnswer(qId, activeSkpdId, status, note);
     setIsVerifying(prev => ({ ...prev, [qId]: '' }));
-    
+    if (ok === false) {
+      setToastMessage({ show: true, type: 'error', message: 'Gagal menyimpan verifikasi ke server.' });
+      setTimeout(() => setToastMessage({ show: false, type: 'error', message: '' }), 3000);
+      return;
+    }
+
+    clearEditingState(qId);
     setToastMessage({ show: true, type: 'success', message: status === 'disetujui' ? 'Dokumen berhasil disetujui!' : 'Permintaan revisi berhasil dikirim!' });
     setTimeout(() => setToastMessage({ show: false, type: 'success', message: '' }), 3000);
   };
@@ -286,18 +298,23 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
     setIsSavingDraft(prev => ({ ...prev, [q.id]: true }));
     const ansToSave = (editingAnswers[q.id] || getAnswerForQuestion(q.id)) as QuestionAnswer;
     
-    // Simulate short network delay for better UX
-    await new Promise(resolve => setTimeout(resolve, 800));
-    
-    onSaveAnswer({
+    const ok = await onSaveAnswer({
       ...ansToSave,
+      questionId: q.id,
+      skpdId: activeSkpdId,
+      year: selectedYear,
       status: ansToSave.status === 'disetujui' ? 'disetujui' : (ansToSave.status === 'perlu_revisi' ? 'perlu_revisi' : 'draft'),
       updatedAt: new Date().toISOString(),
       updatedBy: currentUser.name
     });
-    clearEditingState(q.id);
     setIsSavingDraft(prev => ({ ...prev, [q.id]: false }));
-    
+    if (ok === false) {
+      setToastMessage({ show: true, type: 'error', message: 'Gagal menyimpan draf ke server.' });
+      setTimeout(() => setToastMessage({ show: false, type: 'error', message: '' }), 3000);
+      return;
+    }
+
+    clearEditingState(q.id);
     setToastMessage({ show: true, type: 'success', message: 'Draf jawaban berhasil disimpan!' });
     setTimeout(() => setToastMessage({ show: false, type: 'success', message: '' }), 3000);
   };
@@ -334,19 +351,24 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
       return;
     }
 
-    // Simulate short network delay for better UX
-    await new Promise(resolve => setTimeout(resolve, 800));
-
     // Pass validation, save as 'terkirim'
-    onSaveAnswer({
+    const ok = await onSaveAnswer({
       ...ansToSave,
+      questionId: q.id,
+      skpdId: activeSkpdId,
+      year: selectedYear,
       status: 'terkirim',
       updatedAt: new Date().toISOString(),
       updatedBy: currentUser.name
     });
-    clearEditingState(q.id);
     setIsSubmitting(prev => ({ ...prev, [q.id]: false }));
-    
+    if (ok === false) {
+      setToastMessage({ show: true, type: 'error', message: 'Gagal mengirim bukti dukung ke server.' });
+      setTimeout(() => setToastMessage({ show: false, type: 'error', message: '' }), 3000);
+      return;
+    }
+
+    clearEditingState(q.id);
     setToastMessage({ show: true, type: 'success', message: 'Bukti dukung berhasil dikirim!' });
     setTimeout(() => setToastMessage({ show: false, type: 'success', message: '' }), 3000);
   };
@@ -428,14 +450,32 @@ export const QuestionnaireList: React.FC<QuestionnaireListProps> = ({
             </div>
 
           ) : (
-            <div className="bg-amber-950/60 p-3.5 rounded-2xl border border-amber-800/60 text-xs space-y-1 text-amber-200">
+            <div className="bg-amber-950/60 p-3.5 rounded-2xl border border-amber-800/60 text-xs space-y-2 text-amber-200 min-w-[240px]">
               <p className="font-bold flex items-center space-x-1 text-amber-300">
                 <Sparkles className="w-4 h-4 text-amber-400" />
-                <span>Akses Super Admin</span>
+                <span>Verifikasi per SKPD (Super Admin)</span>
               </p>
-              <p className="text-[11px] text-amber-200/80">Akses penuh seluruh indikator komponen SKPD.</p>
+              <select
+                value={selectedSkpdId}
+                onChange={(e) => {
+                  setSelectedSkpdId(e.target.value);
+                  setEditingAnswers({});
+                  setAdminNotes({});
+                }}
+                className="w-full bg-slate-900/90 border border-amber-700/70 text-white rounded-xl px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-amber-400"
+              >
+                {skpds.map((s) => {
+                  const count = answers.filter(
+                    (a) => a.skpdId === s.id && a.year === selectedYear && a.status !== 'belum_diisi'
+                  ).length;
+                  return (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({count} terisi)
+                    </option>
+                  );
+                })}
+              </select>
             </div>
-
           )}
 
           {/* Search Bar */}
