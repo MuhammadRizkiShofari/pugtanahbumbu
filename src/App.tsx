@@ -259,6 +259,10 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [activeTab]);
+
   const handleTabChange = (tab: string) => {
     if (tab === 'questionnaire') {
       setQuestionnaireComponentFilter('ALL');

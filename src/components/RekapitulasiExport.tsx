@@ -247,7 +247,7 @@ export const RekapitulasiExport: React.FC<RekapitulasiExportProps> = ({
             <span>Rekapitulasi Data Bukti Dukung APE ({selectedYear})</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Kompilasi seluruh jawaban dan berkas bukti dukung 65 pertanyaan untuk pelaporan Anugerah Parahita Ekapraya Kemen PPPA RI.
+            Kompilasi seluruh jawaban dan berkas bukti dukung {questions.length} pertanyaan untuk pelaporan Anugerah Parahita Ekapraya Kemen PPPA RI.
           </p>
         </div>
 
