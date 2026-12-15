@@ -35,7 +35,8 @@ export interface ProofFile {
   name: string;
   size: number;
   type: string;
-  dataUrl?: string; // Data URL or object URL for client preview
+  fileUrl?: string; // URL berkas di folder uploads/ server
+  dataUrl?: string; // Fallback opsional
   uploadedAt: string;
   uploadedBy: string;
 }
@@ -83,7 +84,8 @@ export interface ToolFile {
   id: string;
   name: string;
   category: ToolFileCategory;
-  dataUrl?: string; // Data URL for uploaded file content
+  fileUrl?: string; // URL berkas di folder uploads/tools/ server
+  dataUrl?: string; // Fallback opsional
   fileType?: string;
   size?: number;
   uploadedAt?: string;

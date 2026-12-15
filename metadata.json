@@ -1,6 +1,0 @@
-{
-  "name": "SI-PUG Tanah Bumbu",
-  "description": "Sistem Informasi Pengarusutamaan Gender Kabupaten Tanah Bumbu untuk Pengumpulan Bukti Dukung, Verifikasi, dan Pelaporan Anugerah Parahita Ekapraya (APE)",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

@@ -1,0 +1,25 @@
+# ==============================================================================
+# SI-PUG Tanah Bumbu — Konfigurasi Apache Hostinger (public_html/.htaccess)
+# ==============================================================================
+Options -Indexes
+RewriteEngine On
+
+# Pastikan header Authorization diteruskan ke PHP (penting di Hostinger FastCGI/LiteSpeed)
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Blokir akses langsung ke file sensitif
+<FilesMatch "(^\.env|config\.php|config\.example\.php|\.sql|\.sqlite)$">
+  Require all denied
+</FilesMatch>
+
+# Teruskan semua request /api/... ke api/index.php
+RewriteCond %{REQUEST_URI} ^/api/
+RewriteRule ^api/(.*)$ api/index.php [QSA,L]
+
+# Biarkan file dan folder fisik (assets, uploads, favicon) dilayani langsung
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Fallback SPA React ke index.html
+RewriteRule ^ index.html [L]

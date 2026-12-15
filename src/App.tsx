@@ -1,39 +1,35 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  SKPDAccount, 
-  Question, 
-  QuestionAnswer, 
-  AnalysisTool, 
-  TimelineEvent, 
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  SKPDAccount,
+  Question,
+  QuestionAnswer,
+  AnalysisTool,
+  TimelineEvent,
   MacroIndicator,
   PerformanceIndicator,
   SubmissionStatus,
-  NewsItem
+  NewsItem,
 } from './types';
-import { 
-  getStoredCurrentUser, 
-  setStoredCurrentUser, 
-  getStoredIsAuthenticated,
-  setStoredIsAuthenticated,
-  getStoredSelectedYear, 
-  setStoredSelectedYear, 
-  getStoredSkpdAccounts, 
-  saveStoredSkpdAccounts, 
-  getStoredQuestions, 
-  saveStoredQuestions, 
-  getStoredAnswers, 
-  saveStoredAnswers, 
-  getStoredAnalysisTools, 
-  saveStoredAnalysisTools,
-  getStoredTimelineEvents, 
-  saveStoredTimelineEvents,
-  getStoredMacroIndicators,
-  saveStoredMacroIndicators,
-  getStoredPerformanceIndicators,
-  saveStoredPerformanceIndicators,
-  getStoredNews,
-  saveStoredNews
+import {
+  getStoredSelectedYear,
+  setStoredSelectedYear,
+  DEFAULT_PERFORMANCE_INDICATORS,
 } from './utils/storage';
+import {
+  ApiError,
+  apiFetchBootstrap,
+  apiLogout,
+  apiSaveAnswer,
+  apiVerifyAnswer,
+  apiSaveQuestions,
+  apiSaveAccounts,
+  apiUpdateAccountContact,
+  apiSaveTimelineEvents,
+  apiSaveMacroIndicators,
+  apiSavePerformanceIndicators,
+  apiSaveAnalysisTools,
+  apiSaveNews,
+} from './utils/api';
 
 import { Navbar } from './components/Navbar';
 import { LoginPage } from './components/LoginPage';
@@ -47,40 +43,86 @@ import { RekapitulasiExport } from './components/RekapitulasiExport';
 import { NewsCenter } from './components/NewsCenter';
 
 export default function App() {
-  // Global State
-  const [currentUser, setCurrentUser] = useState<SKPDAccount>(getStoredCurrentUser());
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(getStoredIsAuthenticated());
+  // Global Auth & UI State
+  const [currentUser, setCurrentUser] = useState<SKPDAccount | null>(null);
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [selectedYear, setSelectedYear] = useState<number>(getStoredSelectedYear());
   const [activeTab, setActiveTab] = useState<string>('dashboard');
   const [questionnaireComponentFilter, setQuestionnaireComponentFilter] = useState<string>('ALL');
 
-  // Stored Data State
-  const [skpdAccounts, setSkpdAccounts] = useState<SKPDAccount[]>(getStoredSkpdAccounts());
-  const [questions, setQuestions] = useState<Question[]>(getStoredQuestions());
-  const [answers, setAnswers] = useState<QuestionAnswer[]>(getStoredAnswers());
-  const [analysisTools, setAnalysisTools] = useState<AnalysisTool[]>(getStoredAnalysisTools());
-  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>(getStoredTimelineEvents());
-  const [macroIndicators, setMacroIndicators] = useState<MacroIndicator[]>(getStoredMacroIndicators());
-  const [performanceIndicators, setPerformanceIndicators] = useState<PerformanceIndicator[]>(getStoredPerformanceIndicators());
-  const [newsList, setNewsList] = useState<NewsItem[]>(getStoredNews());
+  // Server-Backed Data State
+  const [skpdAccounts, setSkpdAccounts] = useState<SKPDAccount[]>([]);
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [answers, setAnswers] = useState<QuestionAnswer[]>([]);
+  const [analysisTools, setAnalysisTools] = useState<AnalysisTool[]>([]);
+  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
+  const [macroIndicators, setMacroIndicators] = useState<MacroIndicator[]>([]);
+  const [performanceIndicators, setPerformanceIndicators] = useState<PerformanceIndicator[]>(
+    DEFAULT_PERFORMANCE_INDICATORS
+  );
+  const [newsList, setNewsList] = useState<NewsItem[]>([]);
 
-  // Sync state changes to storage
-  const handleUserSwitch = (user: SKPDAccount) => {
-    setCurrentUser(user);
-    setStoredCurrentUser(user);
-  };
+  const handleApiError = useCallback((err: unknown, fallbackMsg: string) => {
+    console.error(fallbackMsg, err);
+    if (err instanceof ApiError && err.status === 401) {
+      setCurrentUser(null);
+      setSyncError('Sesi login telah berakhir. Silakan masuk kembali.');
+      return;
+    }
+    const msg = err instanceof Error ? err.message : fallbackMsg;
+    setSyncError(msg);
+    setTimeout(() => setSyncError((prev) => (prev === msg ? null : prev)), 5000);
+  }, []);
 
-  const handleLoginSuccess = (user: SKPDAccount) => {
+  const loadBootstrap = useCallback(async () => {
+    try {
+      const data = await apiFetchBootstrap();
+      setCurrentUser(data.user);
+      setSkpdAccounts(data.accounts);
+      setQuestions(data.questions);
+      setAnswers(data.answers);
+      setAnalysisTools(data.analysisTools);
+      setTimelineEvents(data.timelineEvents);
+      setMacroIndicators(data.macroIndicators);
+      setPerformanceIndicators(
+        data.performanceIndicators.length > 0
+          ? data.performanceIndicators
+          : DEFAULT_PERFORMANCE_INDICATORS
+      );
+      setNewsList(data.news);
+      setSyncError(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setCurrentUser(null);
+      } else {
+        handleApiError(err, 'Gagal memuat data dari server.');
+      }
+    } finally {
+      setIsCheckingAuth(false);
+    }
+  }, [handleApiError]);
+
+  useEffect(() => {
+    loadBootstrap();
+  }, [loadBootstrap]);
+
+  const handleLoginSuccess = async (user: SKPDAccount) => {
     setCurrentUser(user);
-    setStoredCurrentUser(user);
-    setIsAuthenticated(true);
-    setStoredIsAuthenticated(true);
     setActiveTab('dashboard');
+    setIsCheckingAuth(true);
+    await loadBootstrap();
   };
 
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    setStoredIsAuthenticated(false);
+  const handleLogout = async () => {
+    try {
+      await apiLogout();
+    } catch {
+      // Tetap kosongkan state sesi lokal
+    }
+    setCurrentUser(null);
+    setAnswers([]);
+    setActiveTab('dashboard');
   };
 
   const handleYearChange = (year: number) => {
@@ -88,90 +130,140 @@ export default function App() {
     setStoredSelectedYear(year);
   };
 
-  const handleSaveAnswer = (newOrUpdatedAnswer: QuestionAnswer) => {
-    const updated = [...answers];
-    const index = updated.findIndex(
-      a => a.questionId === newOrUpdatedAnswer.questionId && a.year === newOrUpdatedAnswer.year
-    );
-
-    if (index >= 0) {
-      updated[index] = newOrUpdatedAnswer;
-    } else {
-      updated.push(newOrUpdatedAnswer);
-    }
-
-    setAnswers(updated);
-    saveStoredAnswers(updated);
+  const upsertLocalAnswer = (saved: QuestionAnswer) => {
+    setAnswers((prev) => {
+      const updated = [...prev];
+      const index = updated.findIndex(
+        (a) =>
+          a.questionId === saved.questionId &&
+          a.skpdId === saved.skpdId &&
+          a.year === saved.year
+      );
+      if (index >= 0) {
+        updated[index] = saved;
+      } else {
+        updated.push(saved);
+      }
+      return updated;
+    });
   };
 
-  const handleVerifyAnswer = (questionId: string, status: SubmissionStatus, adminNote?: string) => {
-    const updated = [...answers];
-    const index = updated.findIndex(
-      a => a.questionId === questionId && a.year === selectedYear
-    );
-
-    if (index >= 0) {
-      updated[index] = {
-        ...updated[index],
-        status,
-        adminNote,
-        updatedAt: new Date().toISOString(),
-        updatedBy: currentUser.name
+  const handleSaveAnswer = async (newOrUpdatedAnswer: QuestionAnswer): Promise<boolean> => {
+    if (!currentUser) return false;
+    try {
+      const payload: QuestionAnswer = {
+        ...newOrUpdatedAnswer,
+        skpdId: currentUser.isSuperAdmin
+          ? newOrUpdatedAnswer.skpdId || currentUser.id
+          : currentUser.id,
       };
-    } else {
-      updated.push({
-        questionId,
-        skpdId: currentUser.id,
-        year: selectedYear,
-        files: [],
-        status,
-        adminNote,
-        updatedAt: new Date().toISOString(),
-        updatedBy: currentUser.name
-      });
+      const saved = await apiSaveAnswer(payload);
+      upsertLocalAnswer(saved);
+      return true;
+    } catch (err) {
+      handleApiError(err, 'Gagal menyimpan jawaban ke server.');
+      return false;
     }
-
-    setAnswers(updated);
-    saveStoredAnswers(updated);
   };
 
-  const handleSaveQuestions = (updatedQuestions: Question[]) => {
-    setQuestions(updatedQuestions);
-    saveStoredQuestions(updatedQuestions);
+  const handleVerifyAnswer = async (
+    questionId: string,
+    skpdId: string,
+    status: SubmissionStatus,
+    adminNote?: string
+  ): Promise<boolean> => {
+    if (!currentUser?.isSuperAdmin) return false;
+    try {
+      const saved = await apiVerifyAnswer(questionId, skpdId, selectedYear, status, adminNote);
+      upsertLocalAnswer(saved);
+      return true;
+    } catch (err) {
+      handleApiError(err, 'Gagal menyimpan status verifikasi ke server.');
+      return false;
+    }
   };
 
-  const handleSaveAccounts = (updatedAccounts: SKPDAccount[]) => {
-    setSkpdAccounts(updatedAccounts);
-    saveStoredSkpdAccounts(updatedAccounts);
+  const handleSaveQuestions = async (updatedQuestions: Question[]) => {
+    try {
+      const saved = await apiSaveQuestions(updatedQuestions);
+      setQuestions(saved);
+    } catch (err) {
+      handleApiError(err, 'Gagal menyimpan master pertanyaan.');
+    }
   };
 
-  const handleSaveTimelineEvents = (events: TimelineEvent[]) => {
-    setTimelineEvents(events);
-    saveStoredTimelineEvents(events);
+  const handleSaveAccounts = async (updatedAccounts: SKPDAccount[]) => {
+    try {
+      const saved = await apiSaveAccounts(updatedAccounts);
+      setSkpdAccounts(saved);
+    } catch (err) {
+      handleApiError(err, 'Gagal menyimpan akun SKPD.');
+    }
   };
 
-  const handleSaveMacroIndicators = (indicators: MacroIndicator[]) => {
-    setMacroIndicators(indicators);
-    saveStoredMacroIndicators(indicators);
+  const handleUpdateAccountContact = async (
+    skpdId: string,
+    contactPerson: string,
+    phone: string
+  ) => {
+    try {
+      const saved = await apiUpdateAccountContact(skpdId, contactPerson, phone);
+      setSkpdAccounts(saved);
+    } catch (err) {
+      handleApiError(err, 'Gagal memperbarui kontak person SKPD.');
+    }
   };
 
-  const handleSavePerformanceIndicators = (indicators: PerformanceIndicator[]) => {
-    setPerformanceIndicators(indicators);
-    saveStoredPerformanceIndicators(indicators);
+  const handleSaveTimelineEvents = async (events: TimelineEvent[]) => {
+    try {
+      const saved = await apiSaveTimelineEvents(events);
+      setTimelineEvents(saved);
+    } catch (err) {
+      handleApiError(err, 'Gagal menyimpan jadwal timeline.');
+    }
   };
 
-  const handleSaveAnalysisTools = (updatedTools: AnalysisTool[]) => {
-    setAnalysisTools(updatedTools);
-    saveStoredAnalysisTools(updatedTools);
+  const handleSaveMacroIndicators = async (indicators: MacroIndicator[]) => {
+    try {
+      const saved = await apiSaveMacroIndicators(indicators);
+      setMacroIndicators(saved);
+    } catch (err) {
+      handleApiError(err, 'Gagal menyimpan indikator makro.');
+    }
   };
 
-  const handleSaveNews = (updatedNews: NewsItem[]) => {
-    setNewsList(updatedNews);
-    saveStoredNews(updatedNews);
+  const handleSavePerformanceIndicators = async (indicators: PerformanceIndicator[]) => {
+    try {
+      const saved = await apiSavePerformanceIndicators(indicators);
+      setPerformanceIndicators(saved);
+    } catch (err) {
+      handleApiError(err, 'Gagal menyimpan indikator kinerja.');
+    }
   };
+
+  const handleSaveAnalysisTools = async (updatedTools: AnalysisTool[]) => {
+    try {
+      const saved = await apiSaveAnalysisTools(updatedTools);
+      setAnalysisTools(saved);
+    } catch (err) {
+      handleApiError(err, 'Gagal menyimpan master alat analisis.');
+    }
+  };
+
+  const handleSaveNews = async (updatedNews: NewsItem[]) => {
+    try {
+      const saved = await apiSaveNews(updatedNews);
+      setNewsList(saved);
+    } catch (err) {
+      handleApiError(err, 'Gagal menyimpan berita & informasi.');
+    }
+  };
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [activeTab]);
 
   const handleTabChange = (tab: string) => {
-
     if (tab === 'questionnaire') {
       setQuestionnaireComponentFilter('ALL');
     }
@@ -187,18 +279,23 @@ export default function App() {
     setActiveTab('questionnaire');
   };
 
-  if (!isAuthenticated) {
+  if (isCheckingAuth) {
     return (
-      <LoginPage 
-        accounts={skpdAccounts} 
-        onLoginSuccess={handleLoginSuccess} 
-      />
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white space-y-4 p-6">
+        <div className="w-10 h-10 border-4 border-sky-400 border-t-transparent rounded-full animate-spin" />
+        <p className="text-sm font-semibold text-sky-200">
+          Menghubungkan ke server SI-PUG Tanah Bumbu...
+        </p>
+      </div>
     );
+  }
+
+  if (!currentUser) {
+    return <LoginPage onLoginSuccess={handleLoginSuccess} />;
   }
 
   return (
     <div className="min-h-screen bg-sky-50/30 font-sans text-slate-800 flex flex-col selection:bg-sky-500 selection:text-white">
-      
       {/* Sticky Top Header Navigation */}
       <Navbar
         currentUser={currentUser}
@@ -207,9 +304,25 @@ export default function App() {
         activeTab={activeTab}
         onTabChange={handleTabChange}
         onYearChange={handleYearChange}
-        onUserSwitch={handleUserSwitch}
+        onUserSwitch={() => {}}
         onLogout={handleLogout}
       />
+
+      {/* Server Error Banner */}
+      {syncError && (
+        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-xs font-semibold flex items-center justify-between shadow-sm">
+            <span>{syncError}</span>
+            <button
+              type="button"
+              onClick={() => setSyncError(null)}
+              className="text-rose-600 hover:text-rose-800 font-bold ml-4"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -228,10 +341,9 @@ export default function App() {
             onSaveTimelineEvents={handleSaveTimelineEvents}
             onSaveMacroIndicators={handleSaveMacroIndicators}
             onSavePerformanceIndicators={handleSavePerformanceIndicators}
-            onSaveAccounts={handleSaveAccounts}
+            onUpdateAccountContact={handleUpdateAccountContact}
           />
         )}
-
 
         {activeTab === 'questionnaire' && (
           <QuestionnaireList
@@ -239,6 +351,7 @@ export default function App() {
             selectedYear={selectedYear}
             questions={questions}
             answers={answers}
+            skpds={skpdAccounts}
             initialComponentFilter={questionnaireComponentFilter}
             onSaveAnswer={handleSaveAnswer}
             onVerifyAnswer={handleVerifyAnswer}
@@ -276,6 +389,7 @@ export default function App() {
 
         {activeTab === 'rekapitulasi' && (
           <RekapitulasiExport
+            currentUser={currentUser}
             questions={questions}
             answers={answers}
             skpds={skpdAccounts}
@@ -309,7 +423,6 @@ export default function App() {
           </div>
         </div>
       </footer>
-
     </div>
   );
 }

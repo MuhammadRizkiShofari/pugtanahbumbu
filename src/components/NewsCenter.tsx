@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { SKPDAccount, NewsItem, NewsCategory } from '../types';
+import { apiUploadNewsFile } from '../utils/api';
 import { 
   Newspaper, 
   Search, 
@@ -187,7 +188,7 @@ export const NewsCenter: React.FC<NewsCenterProps> = ({
       setFileName(item.fileName || '');
       setFileType(item.fileType || 'pdf');
       setFileSize(item.fileSize || '');
-      setUploadedDataUrl(item.dataUrl);
+      setUploadedDataUrl(item.fileUrl || item.dataUrl);
       setImageUrl(item.imageUrl || '');
       setImageUrls(item.imageUrls || (item.imageUrl ? [item.imageUrl] : []));
     } else {
@@ -208,80 +209,46 @@ export const NewsCenter: React.FC<NewsCenterProps> = ({
     setIsModalOpen(true);
   };
 
-  const compressImage = (dataUrl: string): Promise<string> => {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-        const maxDim = 800;
-
-        if (width > height && width > maxDim) {
-          height = Math.round((height * maxDim) / width);
-          width = maxDim;
-        } else if (height > maxDim) {
-          width = Math.round((width * maxDim) / height);
-          height = maxDim;
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', 0.7));
-        } else {
-          resolve(dataUrl);
-        }
-      };
-      img.onerror = () => resolve(dataUrl);
-      img.src = dataUrl;
-    });
-  };
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setFileName(file.name);
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'file';
-      setFileType(ext);
-      setFileSize(`${(file.size / (1024 * 1024)).toFixed(1)} MB`);
+    if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        const result = event.target?.result as string;
-        if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
-          const compressed = await compressImage(result);
-          setUploadedDataUrl(compressed);
-          setImageUrl(compressed);
-        } else {
-          setUploadedDataUrl(result);
-        }
-      };
-      reader.readAsDataURL(file);
+    try {
+      const uploaded = await apiUploadNewsFile(file);
+      setFileName(uploaded.fileName);
+      setFileType(uploaded.fileType);
+      setFileSize(uploaded.fileSize);
+      setUploadedDataUrl(uploaded.fileUrl);
+
+      if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(uploaded.fileType.toLowerCase())) {
+        setImageUrl(uploaded.fileUrl);
+      }
+      showToast(`Berkas "${uploaded.fileName}" berhasil diunggah ke server.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah berkas ke server.';
+      alert(msg);
+    } finally {
+      e.target.value = '';
     }
   };
 
-  const handleMultipleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleMultipleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (files && files.length > 0) {
-      const newUrls: string[] = [];
-      let loadedCount = 0;
-      
-      Array.from(files).forEach((file: File, index) => {
-        const reader = new FileReader();
-        reader.onload = async (event) => {
-          const result = event.target?.result as string;
-          const compressed = await compressImage(result);
-          newUrls[index] = compressed;
-          loadedCount++;
-          if (loadedCount === files.length) {
-            setImageUrls(prev => [...prev, ...newUrls].filter(Boolean));
-          }
-        };
-        reader.readAsDataURL(file);
-      });
+    if (!files || files.length === 0) return;
+
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of Array.from(files) as File[]) {
+        const uploaded = await apiUploadNewsFile(file);
+        uploadedUrls.push(uploaded.fileUrl);
+      }
+      setImageUrls(prev => [...prev, ...uploadedUrls]);
+      showToast(`${uploadedUrls.length} foto dokumentasi berhasil diunggah ke server.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengunggah foto ke server.';
+      alert(msg);
+    } finally {
+      e.target.value = '';
     }
   };
 
@@ -298,53 +265,49 @@ export const NewsCenter: React.FC<NewsCenterProps> = ({
 
     setIsSaving(true);
 
-    setTimeout(() => {
-      const ytEmbed = category === 'video_youtube' ? extractYoutubeEmbedId(youtubeUrl) : undefined;
-      const finalImageUrl = category === 'gambar_pelaksanaan' 
-        ? (imageUrls.length > 0 ? imageUrls[0] : undefined) 
-        : (imageUrl.trim() || undefined);
+    const ytEmbed = category === 'video_youtube' ? extractYoutubeEmbedId(youtubeUrl) : undefined;
+    const finalImageUrl = category === 'gambar_pelaksanaan' 
+      ? (imageUrls.length > 0 ? imageUrls[0] : undefined) 
+      : (imageUrl.trim() || undefined);
 
-      const newItem: NewsItem = {
-        id: editingItem ? editingItem.id : 'news-' + Date.now(),
-        title: title.trim(),
-        category,
-        description: description.trim(),
-        publishedAt: publishedAt || new Date().toISOString().split('T')[0],
-        uploadedBy: uploadedBy.trim() || 'Bappedalitbang Kab. Tanah Bumbu',
-        fileName: fileName.trim() || undefined,
-        fileType: fileType || 'pdf',
-        fileSize: fileSize || undefined,
-        dataUrl: uploadedDataUrl,
-        youtubeUrl: category === 'video_youtube' ? youtubeUrl.trim() : undefined,
-        youtubeEmbedId: ytEmbed,
-        imageUrl: finalImageUrl,
-        imageUrls: category === 'gambar_pelaksanaan' ? (imageUrls.length > 0 ? imageUrls : undefined) : undefined
-      };
+    const newItem: NewsItem = {
+      id: editingItem ? editingItem.id : 'news-' + Date.now(),
+      title: title.trim(),
+      category,
+      description: description.trim(),
+      publishedAt: publishedAt || new Date().toISOString().split('T')[0],
+      uploadedBy: uploadedBy.trim() || 'Bappedalitbang Kab. Tanah Bumbu',
+      fileName: fileName.trim() || undefined,
+      fileType: fileType || 'pdf',
+      fileSize: fileSize || undefined,
+      fileUrl: uploadedDataUrl,
+      youtubeUrl: category === 'video_youtube' ? youtubeUrl.trim() : undefined,
+      youtubeEmbedId: ytEmbed,
+      imageUrl: finalImageUrl,
+      imageUrls: category === 'gambar_pelaksanaan' ? (imageUrls.length > 0 ? imageUrls : undefined) : undefined
+    };
 
-      let updatedList: NewsItem[];
-      if (editingItem) {
-        updatedList = newsList.map(item => item.id === editingItem.id ? newItem : item);
-        showToast('Berita / Informasi berhasil diperbarui.');
-      } else {
-        updatedList = [newItem, ...newsList];
-        showToast('Berita / Informasi baru berhasil ditambahkan.');
-      }
+    let updatedList: NewsItem[];
+    if (editingItem) {
+      updatedList = newsList.map(item => item.id === editingItem.id ? newItem : item);
+      showToast('Berita / Informasi berhasil diperbarui.');
+    } else {
+      updatedList = [newItem, ...newsList];
+      showToast('Berita / Informasi baru berhasil ditambahkan.');
+    }
 
-      onSaveNews(updatedList);
-      setIsSaving(false);
-      setIsModalOpen(false);
-    }, 400);
+    onSaveNews(updatedList);
+    setIsSaving(false);
+    setIsModalOpen(false);
   };
 
   const confirmDeleteItem = (id: string, itemTitle: string) => {
     setIsDeletingId(id);
-    setTimeout(() => {
-      const updated = newsList.filter(item => item.id !== id);
-      onSaveNews(updated);
-      setIsDeletingId(null);
-      setDeletingId(null);
-      showToast(`"${itemTitle}" berhasil dihapus.`);
-    }, 400);
+    const updated = newsList.filter(item => item.id !== id);
+    onSaveNews(updated);
+    setIsDeletingId(null);
+    setDeletingId(null);
+    showToast(`"${itemTitle}" berhasil dihapus.`);
   };
 
   const handleDownload = async (item: NewsItem) => {
@@ -373,10 +336,13 @@ export const NewsCenter: React.FC<NewsCenterProps> = ({
       }
     }
 
-    if (item.dataUrl) {
+    const downloadHref = item.fileUrl || item.dataUrl;
+    if (downloadHref) {
       const link = document.createElement('a');
-      link.href = item.dataUrl;
+      link.href = downloadHref;
       link.download = item.fileName || `${item.title}.${item.fileType || 'pdf'}`;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -384,19 +350,7 @@ export const NewsCenter: React.FC<NewsCenterProps> = ({
       return;
     }
 
-    // Create virtual blob download for demonstration
-    const blobContent = `DOKUMEN SI-PUG KABUPATEN TANAH BUMBU\n===================================\nJudul: ${item.title}\nKategori: ${item.category}\nTanggal: ${item.publishedAt}\nSumber: ${item.uploadedBy || 'Bappedalitbang Kab. Tanah Bumbu'}\n\nDokumen ini resmi dipublikasikan melalui Sistem Informasi Pengarusutamaan Gender (SI-PUG) Pemkab Tanah Bumbu.`;
-    const blob = new Blob([blobContent], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = item.fileName || `${item.title.replace(/[^a-zA-Z0-9]/g, '_')}.${item.fileType || 'txt'}`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    showToast(`Mengunduh dokumen "${item.fileName || item.title}"`);
+    alert(`Berkas "${item.fileName || item.title}" belum diunggah ke server oleh Admin PUG.`);
   };
 
   // Filtering

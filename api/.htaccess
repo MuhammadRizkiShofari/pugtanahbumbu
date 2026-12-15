@@ -1,0 +1,11 @@
+# Lindungi file konfigurasi & helper internal di folder api/
+Options -Indexes
+
+<FilesMatch "^(config\.php|config\.example\.php|db\.php|auth\.php|helpers\.php)$">
+  Require all denied
+</FilesMatch>
+
+RewriteEngine On
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [QSA,L]

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 
 interface RekapitulasiExportProps {
+  currentUser: SKPDAccount;
   questions: Question[];
   answers: QuestionAnswer[];
   skpds: SKPDAccount[];
@@ -26,18 +27,31 @@ interface RekapitulasiExportProps {
 }
 
 export const RekapitulasiExport: React.FC<RekapitulasiExportProps> = ({
+  currentUser,
   questions,
   answers,
   skpds,
   selectedYear
 }) => {
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [filterSkpdId, setFilterSkpdId] = useState<string>(
+    currentUser.isSuperAdmin ? 'ALL' : currentUser.id
+  );
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  const currentAnswers = answers.filter(a => a.year === selectedYear);
+  const currentAnswers = answers.filter(
+    a => a.year === selectedYear && (filterSkpdId === 'ALL' ? true : a.skpdId === filterSkpdId)
+  );
 
   const getAnswerForQuestion = (qId: string) => {
-    return currentAnswers.find(a => a.questionId === qId);
+    const matches = currentAnswers.filter(a => a.questionId === qId);
+    if (matches.length === 0) return undefined;
+    // Prioritaskan yang sudah disetujui atau terkirim saat mode "Semua SKPD"
+    return (
+      matches.find(a => a.status === 'disetujui') ||
+      matches.find(a => a.status === 'terkirim') ||
+      matches[0]
+    );
   };
 
   const getSkpdName = (skpdId: string) => {
@@ -80,7 +94,7 @@ export const RekapitulasiExport: React.FC<RekapitulasiExportProps> = ({
 
   const handleExportCSV = () => {
     let csv = 'Kode,Komponen,Judul Pertanyaan,Status,SKPD Pengisi,Catatan/Narasi,Jumlah File\n';
-    questions.forEach(q => {
+    filteredQuestions.forEach(q => {
       const ans = getAnswerForQuestion(q.id);
       const status = ans ? ans.status : 'belum_diisi';
       const skpd = ans ? getSkpdName(ans.skpdId) : '-';
@@ -160,25 +174,19 @@ export const RekapitulasiExport: React.FC<RekapitulasiExportProps> = ({
     doc.save(`Rekap_Evaluasi_Mandiri_APE_Tanah_Bumbu_${selectedYear}.pdf`);
   };
 
-  const handleDownloadFile = (fileName: string, dataUrl?: string) => {
-    if (dataUrl) {
+  const handleDownloadFile = (fileName: string, fileUrl?: string, dataUrl?: string) => {
+    const url = fileUrl || dataUrl;
+    if (url) {
       const link = document.createElement('a');
-      link.href = dataUrl;
+      link.href = url;
       link.download = fileName;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
     } else {
-      // Create a dummy file for simulation instead of alert (which might be blocked in iframe)
-      const blob = new Blob([`Ini adalah file simulasi (dummy) untuk berkas: ${fileName}\nData asli belum diunggah.`], { type: 'text/plain' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName.includes('.') ? fileName : `${fileName}.txt`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      alert(`Berkas "${fileName}" belum tersedia di server.`);
     }
   };
 
@@ -186,30 +194,38 @@ export const RekapitulasiExport: React.FC<RekapitulasiExportProps> = ({
     const zip = new JSZip();
     let hasFiles = false;
 
-    filteredQuestions.forEach(q => {
+    for (const q of filteredQuestions) {
       const ans = getAnswerForQuestion(q.id);
       if (ans && ans.files && ans.files.length > 0) {
         const folderName = q.componentName.replace(/[^a-zA-Z0-9 -]/g, '').trim() || 'Lainnya';
         const folder = zip.folder(folderName);
         
-        ans.files.forEach(f => {
-          hasFiles = true;
-          if (f.dataUrl && folder) {
+        for (const f of ans.files) {
+          if (!folder) continue;
+          if (f.fileUrl) {
+            try {
+              const resp = await fetch(f.fileUrl, { credentials: 'include' });
+              if (resp.ok) {
+                const blob = await resp.blob();
+                folder.file(`${q.code}_${f.name}`, blob);
+                hasFiles = true;
+              }
+            } catch (err) {
+              console.warn('Gagal mengunduh berkas untuk ZIP:', f.fileUrl, err);
+            }
+          } else if (f.dataUrl) {
             const base64Data = f.dataUrl.split(',')[1];
             if (base64Data) {
-               folder.file(`${q.code}_${f.name}`, base64Data, { base64: true });
+              folder.file(`${q.code}_${f.name}`, base64Data, { base64: true });
+              hasFiles = true;
             }
-          } else if (folder) {
-             // add dummy file if no dataUrl
-             folder.file(`${q.code}_${f.name}.txt`, `Ini adalah file simulasi (dummy) untuk berkas: ${f.name}\nData asli belum diunggah.`);
           }
-        });
+        }
       }
-    });
+    }
 
     if (!hasFiles) {
-      // Create empty dummy file just to make zip valid
-      zip.file("informasi.txt", "Tidak ada file bukti dukung yang valid untuk diunduh.");
+      zip.file("informasi.txt", "Tidak ada file bukti dukung yang tersedia untuk diunduh.");
     }
 
     try {
@@ -231,7 +247,7 @@ export const RekapitulasiExport: React.FC<RekapitulasiExportProps> = ({
             <span>Rekapitulasi Data Bukti Dukung APE ({selectedYear})</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Kompilasi seluruh jawaban dan berkas bukti dukung 65 pertanyaan untuk pelaporan Anugerah Parahita Ekapraya Kemen PPPA RI.
+            Kompilasi seluruh jawaban dan berkas bukti dukung {questions.length} pertanyaan untuk pelaporan Anugerah Parahita Ekapraya Kemen PPPA RI.
           </p>
         </div>
 
@@ -264,7 +280,7 @@ export const RekapitulasiExport: React.FC<RekapitulasiExportProps> = ({
 
       {/* Filter Bar */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-100 p-3 rounded-xl text-xs border border-slate-200">
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-slate-500 font-medium">Filter Tampilan:</span>
           <button
             onClick={() => setFilterStatus('ALL')}
@@ -282,6 +298,20 @@ export const RekapitulasiExport: React.FC<RekapitulasiExportProps> = ({
           >
             Hanya yang Disetujui Admin
           </button>
+          {currentUser.isSuperAdmin && (
+            <select
+              value={filterSkpdId}
+              onChange={(e) => setFilterSkpdId(e.target.value)}
+              className="px-3 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-200 font-semibold focus:outline-none focus:border-emerald-500"
+            >
+              <option value="ALL">Semua SKPD</option>
+              {skpds.filter((s) => !s.isSuperAdmin).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div className="relative w-full sm:w-64">
@@ -372,7 +402,7 @@ export const RekapitulasiExport: React.FC<RekapitulasiExportProps> = ({
                           {files.map((f) => (
                             <button 
                               key={f.id}
-                              onClick={() => handleDownloadFile(f.name, f.dataUrl)}
+                              onClick={() => handleDownloadFile(f.name, f.fileUrl, f.dataUrl)}
                               className="flex items-center space-x-1.5 text-[11px] text-emerald-700 hover:text-emerald-900 font-medium bg-emerald-50 hover:bg-emerald-100 p-1.5 rounded transition-colors w-full text-left border border-emerald-100 hover:border-emerald-200"
                               title={`Unduh ${f.name}`}
                             >

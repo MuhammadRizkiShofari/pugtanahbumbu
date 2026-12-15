@@ -12,13 +12,13 @@ import {
   AlertCircle
 } from 'lucide-react';
 
+import { apiLogin } from '../utils/api';
+
 interface LoginPageProps {
-  accounts: SKPDAccount[];
   onLoginSuccess: (user: SKPDAccount) => void;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({
-  accounts,
   onLoginSuccess
 }) => {
   const [username, setUsername] = useState('');
@@ -27,7 +27,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -41,35 +41,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     }
 
     setIsLoading(true);
-
-    setTimeout(() => {
-      const cleanUsername = username.trim().toLowerCase();
-      
-      // Find matching account by username (case-insensitive)
-      const found = accounts.find(
-        acc => acc.username.toLowerCase() === cleanUsername
-      );
-
-      if (!found) {
-        setErrorMsg('Username SKPD tidak ditemukan dalam sistem.');
-        setIsLoading(false);
-        return;
-      }
-
-      // Check password: either exact match OR default username123 fallback OR tanbu123
-      const expectedPassword = found.password || `${found.username}123`;
-      if (
-        password === expectedPassword || 
-        password === 'tanbu123' ||
-        password === 'admin123'
-      ) {
-        setIsLoading(false);
-        onLoginSuccess(found);
-      } else {
-        setErrorMsg('Kata sandi salah. Silakan periksa kembali kata sandi Anda!');
-        setIsLoading(false);
-      }
-    }, 400);
+    try {
+      const { user } = await apiLogin(username.trim(), password);
+      onLoginSuccess(user);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal masuk ke sistem. Periksa koneksi server.';
+      setErrorMsg(msg);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
